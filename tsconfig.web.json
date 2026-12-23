@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2024", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx", "strict": true, "skipLibCheck": true, "noEmit": true, "composite": true,
+    "types": ["vite/client"],
+    "paths": { "@shared/*": ["./src/shared/*"] }
+  },
+  "include": ["src/webview/**/*", "src/shared/**/*"]
+}

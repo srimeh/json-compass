@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2024", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2024"],
+    "strict": true, "skipLibCheck": true, "esModuleInterop": true, "types": ["node"],
+    "noEmit": true, "composite": true,
+    "paths": { "@shared/*": ["./src/shared/*"] }
+  },
+  "include": ["vite.config.mts", "src/extension/**/*", "src/shared/**/*", "src/webview/structure/rows.ts", "tests/**/*", "vitest.config.mts"]
+}

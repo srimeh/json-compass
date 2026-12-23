@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* VS Code tells the theme by a class on <body>, not by prefers-color-scheme. */
+@custom-variant dark (&:where(body.vscode-dark, body.vscode-dark *, body.vscode-high-contrast:not(.vscode-high-contrast-light), body.vscode-high-contrast:not(.vscode-high-contrast-light) *));
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  padding: 0;
+  @apply antialiased;
+  font-size: 13px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.selectable, input, textarea { -webkit-user-select: text; user-select: text; }
+:focus-visible { outline: 2px solid var(--color-sky-500); outline-offset: 1px; }
+
+/* The greys and blues, taken from the VS Code theme. */
+body {
+  --bg: var(--vscode-editor-background);
+  --fg: var(--vscode-editor-foreground, var(--vscode-foreground));
+  --font-sans: var(--vscode-font-family);
+  --font-mono: var(--vscode-editor-font-family);
+  --muted: var(--vscode-descriptionForeground, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+  --color-zinc-500: var(--muted);
+  --color-sky-500: var(--vscode-focusBorder);
+  --color-sky-600: var(--vscode-button-background);
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
+}
+body.vscode-light, body.vscode-high-contrast-light {
+  color-scheme: light;
+  --color-white: var(--bg);
+  --color-zinc-50: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  --color-zinc-100: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  --color-zinc-200: color-mix(in srgb, var(--fg) 15%, var(--bg));
+  --color-zinc-300: color-mix(in srgb, var(--fg) 28%, var(--bg));
+  --color-zinc-400: color-mix(in srgb, var(--fg) 58%, var(--bg));
+  --color-zinc-600: color-mix(in srgb, var(--fg) 82%, var(--bg));
+  --color-zinc-700: var(--fg);
+  --color-zinc-900: var(--fg);
+  --color-sky-50: color-mix(in srgb, var(--vscode-focusBorder) 10%, var(--bg));
+  --color-sky-100: color-mix(in srgb, var(--vscode-focusBorder) 18%, var(--bg));
+}
+body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  color-scheme: dark;
+  --color-zinc-950: var(--bg);
+  --color-zinc-900: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  --color-zinc-800: color-mix(in srgb, var(--fg) 13%, var(--bg));
+  --color-zinc-700: color-mix(in srgb, var(--fg) 25%, var(--bg));
+  --color-zinc-400: color-mix(in srgb, var(--fg) 75%, var(--bg));
+  --color-zinc-200: var(--fg);
+  --color-zinc-100: var(--fg);
+}
+/* High contrast: visible borders, and switches that don't use the theme's black button colour. */
+body.vscode-high-contrast, body.vscode-high-contrast-light { --color-sky-600: var(--vscode-focusBorder); }
+body.vscode-high-contrast *, body.vscode-high-contrast-light * { border-color: var(--vscode-contrastBorder); }
