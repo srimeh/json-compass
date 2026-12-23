@@ -72,7 +72,9 @@ class Session {
           if (bytes !== undefined) this.post({ type: 'copied', bytes });
           return;
         }
-        return vscode.env.clipboard.writeText(message.text);
+        await vscode.env.clipboard.writeText(message.text);
+        if (message.minified) this.post({ type: 'copied', bytes: Buffer.byteLength(message.text) });
+        return;
       case 'compare':
         return void vscode.commands.executeCommand('jsonCompass.compare', document.uri);
     }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Search, X } from 'lucide-react';
-import { entriesOf, lineIndex, setAt, startsWithPath, valueText, type JSONPath, type Node } from '@shared/json';
+import { Braces, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search, X } from 'lucide-react';
+import { entriesOf, setAt, startsWithPath, valueText, type JSONPath, type Node } from '@shared/json';
+import { holdsJson } from '@shared/embedded';
 import type { Issue } from '@shared/validate';
 import { IconButton, cx } from '../components/ui';
 import { SeverityIcon, Toggle, inputClass } from '../components/controls';
@@ -26,8 +27,10 @@ export function Structure({
   issues,
   memory,
   goTo,
+  lineOf,
   edit,
   flash,
+  onEnter,
   onOpenText,
   onCopy,
 }: {
@@ -37,7 +40,11 @@ export function Structure({
   memory: RefObject<Memory | null>;
   /** Select this entry; a new object each time. */
   goTo: { path: JSONPath } | null;
+  /** The line in the file of a place in this text. */
+  lineOf(offset: number): number;
   edit(change: (text: string) => string): void;
+  /** Show the JSON inside a text value. */
+  onEnter(path: JSONPath): void;
   flash(message: string): void;
   onOpenText(offset: number): void;
   onCopy(text: string, what: string): void;
@@ -54,7 +61,6 @@ export function Structure({
   const needle = search.trim().toLowerCase();
   const { rows, matches } = useMemo(() => listRows(tree, text, open, needle), [tree, text, open, needle]);
   const stats = useMemo(() => statsOf(tree), [tree]);
-  const position = useMemo(() => lineIndex(text), [text]);
   const selectedId = idOf(selected);
   const index = rows.findIndex((r) => r.id === selectedId);
   const row = rows[index] as Row | undefined;
@@ -164,6 +170,7 @@ export function Structure({
             <button
               type="button"
               aria-label="Clear search"
+              title="Clear the search"
               className="absolute right-1.5 top-1.5 rounded p-0.5 text-zinc-500"
               onClick={() => {
                 setSearch('');
@@ -180,8 +187,8 @@ export function Structure({
           </span>
         ) : (
           <>
-            <IconButton icon={ChevronsUpDown} label="Open all" onClick={() => setOpen(openUntil(tree, Infinity))} />
-            <IconButton icon={ChevronsDownUp} label="Close all" onClick={() => (setOpen(new Set([idOf([])])), setSelected([]))} />
+            <IconButton icon={ChevronsUpDown} label="Open all" hint="Open every object and list" onClick={() => setOpen(openUntil(tree, Infinity))} />
+            <IconButton icon={ChevronsDownUp} label="Close all" hint="Close every object and list" onClick={() => (setOpen(new Set([idOf([])])), setSelected([]))} />
           </>
         )}
         <span className="ml-auto text-[12px] tabular-nums text-zinc-500">
@@ -209,7 +216,7 @@ export function Structure({
                 row={r}
                 source={text}
                 top={(from + i) * ROW}
-                line={position(offsetOf(r)).line}
+                line={lineOf(offsetOf(r))}
                 selected={r.id === selectedId}
                 needle={needle}
                 own={marks.own.get(r.id)}
@@ -217,6 +224,7 @@ export function Structure({
                 onSelect={() => setSelected(r.path)}
                 onToggle={r.size && !needle ? () => toggle(r) : undefined}
                 onSwitch={r.twice ? undefined : (on) => edit((t) => setAt(t, r.path, on))}
+                onEnter={r.kind === 'string' && !r.twice && hasJson(r.node) ? () => onEnter(r.path) : undefined}
                 onOpenText={() => onOpenText(offsetOf(r))}
               />
             ))}
@@ -229,7 +237,7 @@ export function Structure({
               row={row}
               siblings={siblings}
               raw={text.slice(row.node.offset, row.node.offset + row.node.length)}
-              line={position(offsetOf(row)).line}
+              line={lineOf(offsetOf(row))}
               issues={marks.own.get(selectedId) ?? []}
               edit={edit}
               flash={flash}
@@ -240,6 +248,7 @@ export function Structure({
                 setOpen((o) => new Set([...o].map((id) => (JSON.parse(id) as JSONPath)).map((p) => idOf(startsWithPath(p, path) ? [...to, ...p.slice(path.length)] : p))));
                 select(to);
               }}
+              onEnter={row.kind === 'string' && !row.twice && hasJson(row.node) ? () => onEnter(row.path) : undefined}
               onOpenText={() => onOpenText(offsetOf(row))}
               onCopy={onCopy}
             />
@@ -248,6 +257,14 @@ export function Structure({
       </div>
     </div>
   );
+}
+
+const known = new WeakMap<Node, boolean>();
+/** Whether a text value holds JSON; remembered, because long texts take a while. */
+function hasJson(node: Node): boolean {
+  let has = known.get(node);
+  if (has === undefined) known.set(node, (has = holdsJson(node.value as string)));
+  return has;
 }
 
 /** What a closed object or list holds, at a glance. */
@@ -270,6 +287,7 @@ function TreeRow({
   onSelect,
   onToggle,
   onSwitch,
+  onEnter,
   onOpenText,
 }: {
   row: Row;
@@ -283,6 +301,7 @@ function TreeRow({
   onSelect(): void;
   onToggle?(): void;
   onSwitch?(on: boolean): void;
+  onEnter?(): void;
   onOpenText(): void;
 }) {
   const container = r.kind === 'object' || r.kind === 'array';
@@ -306,6 +325,7 @@ function TreeRow({
         type="button"
         tabIndex={-1}
         aria-label={r.open ? 'Close' : 'Open'}
+        title={r.open ? 'Close' : 'Open'}
         onClick={(e) => (e.stopPropagation(), onToggle?.())}
         className={cx('inline-flex size-5 shrink-0 items-center justify-center text-zinc-500', !(container && r.size) && 'invisible')}
       >
@@ -330,7 +350,7 @@ function TreeRow({
           </>
         ) : r.kind === 'boolean' && onSwitch ? (
           <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-            <Toggle on={r.node.value as boolean} label={`${r.key ?? 'Document'}: ${text}`} onChange={onSwitch} />
+            <Toggle on={r.node.value as boolean} label={`${r.key ?? 'Document'}: ${text}`} hint={`Change to ${!r.node.value}`} onChange={onSwitch} />
           </span>
         ) : (
           <span className={cx('flex min-w-0 items-center gap-1.5 font-mono text-[12px]', KINDS[r.kind].text)}>
@@ -341,10 +361,21 @@ function TreeRow({
           </span>
         )}
       </span>
+      {onEnter && (
+        <button
+          type="button"
+          tabIndex={-1}
+          title="This text holds JSON. Open it as a structure."
+          onClick={(e) => (e.stopPropagation(), onEnter())}
+          className="ml-2 inline-flex h-5 shrink-0 items-center gap-1 rounded bg-violet-500/15 px-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-500/30 dark:text-violet-300"
+        >
+          <Braces size={11} /> Open
+        </button>
+      )}
       <button
         type="button"
         tabIndex={-1}
-        title="Show in the text"
+        title={`Show line ${line} in the text`}
         onClick={(e) => (e.stopPropagation(), onOpenText())}
         className="ml-3 shrink-0 font-mono text-[11px] tabular-nums text-zinc-500 opacity-60 hover:underline group-hover:opacity-100"
       >

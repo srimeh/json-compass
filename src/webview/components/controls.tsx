@@ -6,7 +6,7 @@ import { cx } from './ui';
 export const inputClass =
   'w-full min-w-0 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[13px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950';
 export const buttonClass =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 font-medium hover:bg-zinc-100 disabled:pointer-events-none disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800';
+  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 font-medium enabled:hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:enabled:hover:bg-zinc-800';
 export const mainButtonClass =
   'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-[var(--vscode-button-background)] px-2.5 font-medium text-[var(--vscode-button-foreground)] hover:bg-[var(--vscode-button-hoverBackground)]';
 export const cardClass = 'rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900';
@@ -54,14 +54,14 @@ export function TextInput({
   );
 }
 
-export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange(on: boolean): void; label: string; disabled?: boolean }) {
+export function Toggle({ on, onChange, label, hint = label, disabled }: { on: boolean; onChange(on: boolean): void; label: string; hint?: string; disabled?: boolean }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
-      title={label}
+      title={hint}
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={cx('relative h-[18px] w-8 shrink-0 rounded-full transition-colors disabled:opacity-40', on ? 'bg-sky-600' : 'bg-zinc-300 dark:bg-zinc-700')}

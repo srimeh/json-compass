@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ClipboardCopy, Code, CopyPlus, Link, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Braces, ClipboardCopy, Code, CopyPlus, Link, Plus, Trash2 } from 'lucide-react';
 import { getNodeValue } from 'jsonc-parser';
 import { duplicateEntry, entriesOf, isNumberText, moveEntry, renameKey, setAt, setNumber, type JSONPath } from '@shared/json';
 import type { Issue } from '@shared/validate';
@@ -18,6 +18,7 @@ export function Details({
   edit,
   onSelect,
   onRenamed,
+  onEnter,
   onOpenText,
   onCopy,
   flash,
@@ -31,6 +32,8 @@ export function Details({
   edit(change: (text: string) => string): void;
   onSelect(path: JSONPath | null, focusName?: boolean): void;
   onRenamed(path: JSONPath, name: string): void;
+  /** Only for text that holds JSON. */
+  onEnter?(): void;
   onOpenText(): void;
   onCopy(text: string, what: string): void;
   flash(message: string): void;
@@ -81,13 +84,13 @@ export function Details({
       className="max-h-[45%] shrink-0 overflow-y-auto border-t border-zinc-200 bg-white @min-[720px]:max-h-none @min-[720px]:w-[320px] @min-[720px]:border-l @min-[720px]:border-t-0 dark:border-zinc-800 dark:bg-zinc-900"
     >
       <div className="flex items-center gap-1 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
-        <IconButton icon={ArrowUp} label="Move up" disabled={key === null || row.first || twice} onClick={() => move(-1)} />
-        <IconButton icon={ArrowDown} label="Move down" disabled={key === null || row.last || twice} onClick={() => move(1)} />
-        <IconButton icon={CopyPlus} label="Duplicate" disabled={key === null || twice} onClick={duplicate} />
-        <IconButton icon={Trash2} label="Delete" disabled={key === null || twice} onClick={remove} />
+        <IconButton icon={ArrowUp} label="Move up" hint="Move this entry up" disabled={key === null || row.first || twice} onClick={() => move(-1)} />
+        <IconButton icon={ArrowDown} label="Move down" hint="Move this entry down" disabled={key === null || row.last || twice} onClick={() => move(1)} />
+        <IconButton icon={CopyPlus} label="Duplicate" hint="Add a copy of this entry below it" disabled={key === null || twice} onClick={duplicate} />
+        <IconButton icon={Trash2} label="Delete" hint="Delete this entry" disabled={key === null || twice} onClick={remove} />
         <span className="flex-1" />
-        <IconButton icon={Link} label="Copy path" onClick={() => onCopy(pathText(path), 'Path')} />
-        <IconButton icon={ClipboardCopy} label="Copy value" onClick={() => onCopy(raw, 'Value')} />
+        <IconButton icon={Link} label="Copy path" hint={`Copy the path of this entry: ${pathText(path).slice(0, 200)}`} onClick={() => onCopy(pathText(path), 'Path')} />
+        <IconButton icon={ClipboardCopy} label="Copy value" hint="Copy the value of this entry as JSON" onClick={() => onCopy(raw, 'Value')} />
         <button type="button" onClick={onOpenText} title="Show in the text" className="flex h-6 items-center gap-1 rounded px-1.5 text-[12px] text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800">
           <Code size={13} /> Line {line}
         </button>
@@ -107,7 +110,7 @@ export function Details({
         {twice ? (
           <>
             <p className="text-[12px]">This name, or one above it, is defined twice. Remove one of them in the text to edit it here.</p>
-            <button type="button" className={buttonClass} onClick={onOpenText}>
+            <button type="button" className={buttonClass} title="Show this entry in the text" onClick={onOpenText}>
               <Code size={14} /> Open text
             </button>
           </>
@@ -120,6 +123,7 @@ export function Details({
             )}
             <Labelled label="Type">
               <select
+                title="Change the type of the value. What fits the new type is kept."
                 aria-label="Type"
                 value={kind}
                 className={inputClass}
@@ -147,6 +151,11 @@ export function Details({
                 />
               </Labelled>
             )}
+            {onEnter && (
+              <button type="button" className={buttonClass} title="This text holds JSON. Edit it as a structure; it stays text in the file." onClick={onEnter}>
+                <Braces size={14} /> Open as JSON
+              </button>
+            )}
             {kind === 'number' && (
               <Labelled label="Value">
                 <TextInput
@@ -165,12 +174,12 @@ export function Details({
             {kind === 'boolean' && (
               <Labelled label="Value">
                 <span className="flex items-center gap-2">
-                  <Toggle on={node.value as boolean} label="Value" onChange={(on) => edit((t) => setAt(t, path, on))} /> {String(node.value)}
+                  <Toggle on={node.value as boolean} label="Value" hint={`Change to ${!node.value}`} onChange={(on) => edit((t) => setAt(t, path, on))} /> {String(node.value)}
                 </span>
               </Labelled>
             )}
             {container && (
-              <button type="button" className={buttonClass} onClick={add}>
+              <button type="button" className={buttonClass} title={kind === 'object' ? 'Add a name and a value to this object' : 'Add an item to the end of this list'} onClick={add}>
                 <Plus size={14} /> {kind === 'object' ? 'Add entry' : 'Add item'}
               </button>
             )}

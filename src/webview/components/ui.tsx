@@ -4,11 +4,11 @@ export function cx(...c: Array<string | false | null | undefined>): string {
   return c.filter(Boolean).join(' ');
 }
 
-export function IconButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean }) {
+export function IconButton({ icon: Icon, label, hint = label, onClick, disabled }: { icon: LucideIcon; label: string; hint?: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button
       type="button"
-      title={label}
+      title={hint}
       aria-label={label}
       disabled={disabled}
       onClick={onClick}

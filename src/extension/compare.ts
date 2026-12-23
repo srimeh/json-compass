@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { ComparedFile, SideName, ToExtension, ToWebview } from '@shared/messages';
+import { textChange, type ComparedFile, type SideName, type TextChange, type ToExtension, type ToWebview } from '@shared/messages';
 import { activeUri, allowsComments, showText } from './documents';
 import { showPage } from './page';
 
@@ -50,6 +50,9 @@ class Comparison {
   private readonly panel: vscode.WebviewPanel;
   private readonly watching: vscode.Disposable[];
   private timer?: NodeJS.Timeout;
+  /** What the page shows, and so what its changes are based on. */
+  private readonly sent: Record<SideName, string> = { left: '', right: '' };
+  private readonly undo: { uri: vscode.Uri; before: string; after: string }[] = [];
 
   constructor(
     extensionUri: vscode.Uri,
@@ -64,6 +67,7 @@ class Comparison {
     };
     this.watching = [
       vscode.workspace.onDidChangeTextDocument((e) => later(e.document.uri)),
+      vscode.workspace.onDidSaveTextDocument((d) => later(d.uri)),
       // VS Code forgets files that aren't open, so watch them on disk too.
       ...[left, right].flatMap((u) => {
         const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(u, '..'), nameOf(u).replace(/[[\]{}*?]/g, '?')));
@@ -87,15 +91,17 @@ class Comparison {
     const file = { name: nameOf(uri), folder: folderOf(uri) };
     try {
       const document = await vscode.workspace.openTextDocument(uri);
-      return { ...file, text: document.getText(), comments: allowsComments(document) };
+      return { ...file, text: document.getText(), comments: allowsComments(document), unsaved: document.isDirty };
     } catch {
-      return { ...file, text: '', comments: false, error: 'This file can’t be read as text. It may have been moved or deleted.' };
+      return { ...file, text: '', comments: false, unsaved: false, error: 'This file can’t be read as text. It may have been moved or deleted.' };
     }
   }
 
   private async send(): Promise<void> {
     const [left, right] = await Promise.all([this.read(this.left), this.read(this.right)]);
-    const message: ToWebview = { type: 'compare', left, right };
+    this.sent.left = left.text;
+    this.sent.right = right.text;
+    const message: ToWebview = { type: 'compare', left, right, canUndo: this.undo.length > 0 };
     void this.panel.webview.postMessage(message);
   }
 
@@ -107,11 +113,43 @@ class Comparison {
         [this.left, this.right] = [this.right, this.left];
         this.name();
         return this.send();
+      case 'merge':
+        return this.merge(message.side, message);
+      case 'undoMerge': {
+        const last = this.undo.at(-1);
+        if (!last) return;
+        const document = await vscode.workspace.openTextDocument(last.uri);
+        this.undo.pop();
+        if (document.getText() === last.after) await this.replace(document, textChange(last.after, last.before));
+        else void vscode.window.showInformationMessage(`${nameOf(last.uri)} was changed since, so this can only be undone in the file itself.`);
+        return this.send();
+      }
+      case 'saveSide':
+        if (!(await (await vscode.workspace.openTextDocument(this[message.side])).save())) void vscode.window.showErrorMessage(`${nameOf(this[message.side])} could not be saved.`);
+        return this.send();
       case 'openSide':
         return this.open(message.side, message.offset);
       case 'textDiff':
         await vscode.commands.executeCommand('vscode.diff', this.left, this.right, this.panel.title);
     }
+  }
+
+  private async merge(side: SideName, change: TextChange): Promise<void> {
+    const uri = this[side];
+    const document = await vscode.workspace.openTextDocument(uri);
+    const before = document.getText();
+    // The file changed at the same moment: show it again rather than write in the wrong place.
+    if (before === this.sent[side] && (await this.replace(document, change))) this.undo.push({ uri, before, after: document.getText() });
+    clearTimeout(this.timer);
+    return this.send();
+  }
+
+  private async replace(document: vscode.TextDocument, { start, end, insert }: TextChange): Promise<boolean> {
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(document.positionAt(start), document.positionAt(end)), insert);
+    const done = await vscode.workspace.applyEdit(edit);
+    if (!done) void vscode.window.showWarningMessage('The change could not be made. Is the file read-only?');
+    return done;
   }
 
   private async open(side: SideName, offset?: number): Promise<void> {

@@ -6,7 +6,7 @@ export type ToWebview =
   | { type: 'flush'; id: number }
   /** The minified document is on the clipboard. */
   | { type: 'copied'; bytes: number }
-  | { type: 'compare'; left: ComparedFile; right: ComparedFile };
+  | { type: 'compare'; left: ComparedFile; right: ComparedFile; canUndo: boolean };
 
 /** One side of a comparison. `error`: it can't be read. */
 export interface ComparedFile {
@@ -14,6 +14,7 @@ export interface ComparedFile {
   folder: string;
   text: string;
   comments: boolean;
+  unsaved: boolean;
   error?: string;
 }
 export type SideName = 'left' | 'right';
@@ -24,11 +25,16 @@ export type ToExtension =
   | { type: 'flushed'; id: number }
   | { type: 'openText'; offset?: number }
   /** Without text: the whole document, minified. */
-  | { type: 'copy'; text?: string }
+  /** `minified`: confirm it with `copied`. */
+  | { type: 'copy'; text?: string; minified?: boolean }
   | { type: 'compare' }
   /** From the comparison. */
   | { type: 'openSide'; side: SideName; offset?: number }
   | { type: 'swap' }
+  /** Put this text in place of what was last sent for a side. */
+  | ({ type: 'merge'; side: SideName } & TextChange)
+  | { type: 'undoMerge' }
+  | { type: 'saveSide'; side: SideName }
   | { type: 'textDiff' };
 
 export interface TextChange {

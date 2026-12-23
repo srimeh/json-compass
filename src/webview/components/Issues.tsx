@@ -7,7 +7,7 @@ import { SeverityIcon } from './controls';
 /** Counts per severity; opens the list. */
 export function IssuesButton({ parsed, issues, onClick }: { parsed: Parsed; issues: Issue[]; onClick(): void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-2 rounded-full border border-zinc-200 px-2.5 py-1 text-[12px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+    <button type="button" title={!parsed.ok ? 'Show the first syntax error in the text' : issues.length ? 'Show the problems that were found' : 'No problems were found'} onClick={onClick} className="flex items-center gap-2 rounded-full border border-zinc-200 px-2.5 py-1 text-[12px] hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
       {!parsed.ok ? (
         <>
           <SeverityIcon severity="error" /> Syntax error in line {parsed.problems[0].line}
@@ -39,7 +39,7 @@ export function IssuesDialog({ issues, lineOf, onPick, onClose }: { issues: Issu
       <ul className="-mx-2">
         {issues.map((i, n) => (
           <li key={n}>
-            <button type="button" onClick={() => onPick(i)} className="flex w-full gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            <button type="button" title="Go to this entry" onClick={() => onPick(i)} className="flex w-full gap-2 rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
               <span className="pt-0.5">
                 <SeverityIcon severity={i.severity} />
               </span>

@@ -18,7 +18,7 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-zinc-400 hover:text-zinc-700">
+          <button type="button" aria-label="Close" title="Close (Esc)" onClick={onClose} className="text-zinc-400 hover:text-zinc-700">
             <X size={16} />
           </button>
         </div>

@@ -11,12 +11,15 @@ const WIDTH = 90;
 export function SyntaxErrors({
   text,
   problems,
+  inside,
   onOpen,
   onFix,
   onFixAll,
 }: {
   text: string;
   problems: SyntaxProblem[];
+  /** The text is a value in the file, so its lines are not those of the file. */
+  inside: boolean;
   onOpen(offset: number): void;
   onFix(fix: Fix): void;
   onFixAll(): void;
@@ -28,7 +31,7 @@ export function SyntaxErrors({
         <header className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
           <h1 className="text-base font-semibold">
-            {problems.length === 1 ? 'The JSON has a syntax error' : `The JSON has ${problems.length === 100 ? 'at least 100' : problems.length} syntax errors`}
+            {problems.length === 1 ? `The JSON${inside ? ' in this text' : ''} has a syntax error` : `The JSON${inside ? ' in this text' : ''} has ${problems.length === 100 ? 'at least 100' : problems.length} syntax errors`}
           </h1>
           {problems.length > 1 && <p className="mt-1 text-zinc-500">Start with the first one: it may cause the others.</p>}
           </div>
@@ -50,12 +53,12 @@ export function SyntaxErrors({
                 <span className="block">{p.message}</span>
               </p>
               {p.fix && (
-                <button type="button" className={n === 0 && problems.length === 1 ? mainButtonClass : buttonClass} onClick={() => onFix(p.fix!)}>
+                <button type="button" className={n === 0 && problems.length === 1 ? mainButtonClass : buttonClass} title={`Repair this error in line ${p.line}. Undo brings the text back.`} onClick={() => onFix(p.fix!)}>
                   <Wand2 size={14} /> Fix: {p.fix.title}
                 </button>
               )}
-              <button type="button" className={buttonClass} onClick={() => onOpen(p.offset)}>
-                <Code size={14} /> Go to line {p.line}
+              <button type="button" className={buttonClass} title="Open the text next to this editor, at this error" onClick={() => onOpen(p.offset)}>
+                <Code size={14} /> {inside ? 'Show in the text' : `Go to line ${p.line}`}
               </button>
             </div>
             <Excerpt lines={lines} problem={p} />

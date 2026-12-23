@@ -24,6 +24,12 @@ See what really differs between two JSON files, such as the settings of two envi
 
 Select two files in the Explorer, right-click them and choose **Compare JSON Files…**, or use the **Compare** button in JSON Compass. The order of lists is ignored at first; a switch makes it count.
 
+Use the arrows to copy a value, or a whole branch, from one file to the other. Only that place changes, in the layout of the file it goes to. Nothing is saved until you click **Save**, and **Undo** takes back the last copy.
+
+### JSON inside text
+
+Some files hold more JSON as text, such as `"{\"a\": 1}"`. Click **Open** next to such a value to see it as a structure, search it, fix it and edit it like any other file, several levels deep if need be. It stays text in the file, with the right escapes.
+
 ### Validate, format, minify and sort
 
 These work on a whole file or just on a selection, in any kind of file: a script, a log, a Markdown document. Right-click in the editor and open the **JSON Compass** menu.
@@ -72,6 +78,12 @@ To always open JSON files this way, right-click a file, choose **Open With… �
 | <kbd>→</kbd> <kbd>←</kbd> | Open and close |
 | <kbd>Enter</kbd> | Edit the value |
 | <kbd>F2</kbd> | Rename |
+
+| Key | In a comparison |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move |
+| <kbd>Alt</kbd>+<kbd>→</kbd> <kbd>Alt</kbd>+<kbd>←</kbd> | Copy to the right or the left |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> | Undo the last copy |
 
 ## Comments and trailing commas
 

@@ -280,7 +280,9 @@ const eolOf = (text: string) => (text.includes('\r\n') ? '\r\n' : '\n');
 export function layoutOf(text: string): { indent: string; eol: string } {
   return { indent: /\n([ \t]+)\S/.exec(text)?.[1] ?? '  ', eol: eolOf(text) };
 }
-function formatting(text: string): FormattingOptions {
+/** Nothing for text on one line: it stays on one line. */
+function formatting(text: string): FormattingOptions | undefined {
+  if (!text.trim().includes('\n')) return undefined;
   const { indent, eol } = layoutOf(text);
   return { insertSpaces: !indent.startsWith('\t'), tabSize: indent.startsWith('\t') ? 4 : indent.length, eol };
 }
@@ -288,12 +290,20 @@ function formatting(text: string): FormattingOptions {
 const NON_ASCII = /[\u0080-\uffff]/g;
 const escapeNonAscii = (s: string) => s.replace(NON_ASCII, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-/** Set a value (or remove it with `undefined`). Missing parents are created. */
-export function setAt(text: string, path: JSONPath, value: unknown): string {
-  const edits = modify(text, path, value, { formattingOptions: formatting(text) });
-  // A file that writes "ñ" as \u00f1 keeps doing so.
-  const escaped = text.search(NON_ASCII) === -1 && /\\u[0-9a-f]{4}/i.test(text);
-  return applyEdits(text, escaped ? edits.map((e) => ({ ...e, content: escapeNonAscii(e.content) })) : edits);
+/** Text to put into a document: one that writes "ñ" as \u00f1 keeps doing so. */
+export const inStyleOf = (text: string, insert: string) => (text.search(NON_ASCII) === -1 && /\\u[0-9a-f]{4}/i.test(text) ? escapeNonAscii(insert) : insert);
+
+/** Set a value (or remove it with `undefined`). Missing parents are created. `insert`: a new list item or name, at this position. */
+export function setAt(text: string, path: JSONPath, value: unknown, insert?: number): string {
+  const layout = formatting(text);
+  const edits = modify(text, path, value, { formattingOptions: layout, ...(insert !== undefined && { isArrayInsertion: true, getInsertionIndex: () => insert }) });
+  return applyEdits(text, edits.map((e) => ({ ...e, content: inStyleOf(text, layout ? e.content : inLine(text, e.content)) })));
+}
+
+/** A new entry for text on one line, with spaces after colons and commas only if the text has them. */
+function inLine(text: string, entry: string): string {
+  const tight = /":\S/.test(text) ? entry.replace(/^(,?"(?:[^"\\]|\\.)*":) /, '$1') : entry;
+  return tight.startsWith(',') && /, \S/.test(text) ? `, ${tight.slice(1)}` : tight;
 }
 
 /** Drop whitespace, comments and trailing commas; strings, numbers and key order are copied as they are. */
@@ -309,7 +319,7 @@ export function minify(text: string): string {
   return out;
 }
 
-const nodeAt = (text: string, path: JSONPath): Node | undefined => {
+export const nodeAt = (text: string, path: JSONPath): Node | undefined => {
   const tree = parseTree(text, [], { allowTrailingComma: true });
   return tree && findNodeAtLocation(tree, path);
 };
@@ -327,9 +337,7 @@ export function renameKey(text: string, path: JSONPath, name: string): string {
   const property = nodeAt(text, path)?.parent;
   if (property?.type !== 'property' || property.parent?.children?.some((p) => p.children![0].value === name)) return text;
   const key = property.children![0];
-  const escaped = text.search(NON_ASCII) === -1 && /\\u[0-9a-f]{4}/i.test(text);
-  const quoted = JSON.stringify(name);
-  return text.slice(0, key.offset) + (escaped ? escapeNonAscii(quoted) : quoted) + text.slice(key.offset + key.length);
+  return text.slice(0, key.offset) + inStyleOf(text, JSON.stringify(name)) + text.slice(key.offset + key.length);
 }
 
 /** Swap an entry with the one before (-1) or after (1) it. The text of both stays the same. */
@@ -353,7 +361,7 @@ export function duplicateEntry(text: string, path: JSONPath, name: string): stri
   const source = text.slice(node.offset, node.offset + node.length);
   // Repeat the whitespace before the entry, so the copy is laid out like it.
   const space = /\s*$/.exec(text.slice(entry.parent.offset + 1, entry.offset))![0] || (text.includes('\n') ? ' ' : '');
-  const copy = entry.type === 'property' ? text.slice(entry.offset, node.offset).replace(/^"(?:[^"\\]|\\.)*"/, () => JSON.stringify(name)) + source : source;
+  const copy = entry.type === 'property' ? text.slice(entry.offset, node.offset).replace(/^"(?:[^"\\]|\\.)*"/, () => inStyleOf(text, JSON.stringify(name))) + source : source;
   const end = entry.offset + entry.length;
   return `${text.slice(0, end)},${space}${copy}${text.slice(end)}`;
 }
