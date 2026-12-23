@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseDoc } from '@shared/json';
-import { convert, freeName, idOf, listRows, openUntil, pathText, statsOf, valueText } from '../src/webview/structure/rows';
+import { parseDoc, valueText } from '@shared/json';
+import { convert, freeName, idOf, listRows, openUntil, pathText, statsOf } from '../src/webview/structure/rows';
 
 const tree = (v: unknown) => {
   const p = parseDoc(typeof v === 'string' ? v : JSON.stringify(v));

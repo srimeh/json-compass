@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Search, X } from 'lucide-react';
-import { lineIndex, setAt, startsWithPath, type JSONPath, type Node } from '@shared/json';
+import { entriesOf, lineIndex, setAt, startsWithPath, valueText, type JSONPath, type Node } from '@shared/json';
 import type { Issue } from '@shared/validate';
 import { IconButton, cx } from '../components/ui';
 import { SeverityIcon, Toggle, inputClass } from '../components/controls';
 import { Details } from './Details';
 import { KINDS, KindIcon } from './kinds';
-import { entriesOf, idOf, listRows, openUntil, statsOf, valueText, type Row } from './rows';
+import { idOf, listRows, openUntil, statsOf, type Row } from './rows';
 
 const ROW = 28;
 const EXTRA = 12;

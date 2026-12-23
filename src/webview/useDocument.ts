@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseDoc } from '@shared/json';
 import { validate } from '@shared/validate';
-import { textChange, type ToExtension, type ToWebview } from '@shared/messages';
+import { textChange, type ToWebview } from '@shared/messages';
+import { vscode } from './vscode';
 
-declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void };
-export const vscode = acquireVsCodeApi();
 
 type Change = (text: string) => string;
 
@@ -66,5 +65,5 @@ export function useDocument() {
   );
   const parsed = useMemo(() => parseDoc(text ?? '', { comments }), [text, comments]);
   const issues = useMemo(() => (parsed.ok ? validate(parsed.tree) : []), [parsed]);
-  return { text, parsed, issues, edit };
+  return { text, comments, parsed, issues, edit };
 }

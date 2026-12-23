@@ -3,7 +3,20 @@ export type ToWebview =
   /** Sent on every change. `comments`: they are allowed in this file. `ack` answers the webview's last edit; `stale` means it was made for an older version. */
   | { type: 'document'; text: string; version: number; comments: boolean; ack?: 'done' | 'stale' }
   /** Commit what is being typed, then answer with `flushed`. */
-  | { type: 'flush'; id: number };
+  | { type: 'flush'; id: number }
+  /** The minified document is on the clipboard. */
+  | { type: 'copied'; bytes: number }
+  | { type: 'compare'; left: ComparedFile; right: ComparedFile };
+
+/** One side of a comparison. `error`: it can't be read. */
+export interface ComparedFile {
+  name: string;
+  folder: string;
+  text: string;
+  comments: boolean;
+  error?: string;
+}
+export type SideName = 'left' | 'right';
 
 export type ToExtension =
   | { type: 'ready' }
@@ -11,7 +24,12 @@ export type ToExtension =
   | { type: 'flushed'; id: number }
   | { type: 'openText'; offset?: number }
   /** Without text: the whole document, minified. */
-  | { type: 'copy'; text?: string };
+  | { type: 'copy'; text?: string }
+  | { type: 'compare' }
+  /** From the comparison. */
+  | { type: 'openSide'; side: SideName; offset?: number }
+  | { type: 'swap' }
+  | { type: 'textDiff' };
 
 export interface TextChange {
   start: number;

@@ -1,7 +1,11 @@
 import * as vscode from 'vscode';
-import { isObject, minify, parseDoc, spanOf } from '@shared/json';
+import { minify, parseDoc, spanOf } from '@shared/json';
 import { validate, type Severity } from '@shared/validate';
 import type { ToExtension, ToWebview } from '@shared/messages';
+import { compareFiles } from './compare';
+import { activeUri, allowsComments, showText } from './documents';
+import { showPage } from './page';
+import { fixErrors, rewrite, validateText } from './rewrite';
 
 const VIEW_TYPE = 'jsonCompass.editor';
 const SEVERITY: Record<Severity, vscode.DiagnosticSeverity> = {
@@ -9,8 +13,6 @@ const SEVERITY: Record<Severity, vscode.DiagnosticSeverity> = {
   warning: vscode.DiagnosticSeverity.Warning,
 };
 
-/** VS Code allows comments in .jsonc files and in some .json files, such as tsconfig.json. */
-const allowsComments = (document: vscode.TextDocument) => document.languageId === 'jsonc';
 const parse = (document: vscode.TextDocument) => parseDoc(document.getText(), { comments: allowsComments(document) });
 
 /** One open editor tab. */
@@ -65,8 +67,14 @@ class Session {
       case 'openText':
         return openText(document, message.offset);
       case 'copy':
-        if (message.text === undefined) return copyMinified(document);
+        if (message.text === undefined) {
+          const bytes = await copyMinified(document);
+          if (bytes !== undefined) this.post({ type: 'copied', bytes });
+          return;
+        }
         return vscode.env.clipboard.writeText(message.text);
+      case 'compare':
+        return void vscode.commands.executeCommand('jsonCompass.compare', document.uri);
     }
   }
 }
@@ -81,27 +89,11 @@ class EditorProvider implements vscode.CustomTextEditorProvider {
   ) {}
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-    const dist = vscode.Uri.joinPath(this.extensionUri, 'dist');
-    const { webview } = panel;
     const session = new Session(document, panel);
     sessions.add(session);
-    webview.options = { enableScripts: true, localResourceRoots: [dist] };
-    webview.onDidReceiveMessage((m: ToExtension) => session.receive(m));
+    panel.webview.onDidReceiveMessage((m: ToExtension) => session.receive(m));
     panel.onDidDispose(() => sessions.delete(session));
-    const file = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(dist, name)).toString();
-    webview.html = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource}" />
-    <link rel="stylesheet" href="${file('webview.css')}" />
-    <title>JSON Compass</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="${file('webview.js')}"></script>
-  </body>
-</html>`;
+    showPage(panel.webview, this.extensionUri, 'editor');
     this.check(document);
   }
 }
@@ -110,76 +102,31 @@ class EditorProvider implements vscode.CustomTextEditorProvider {
 async function openText(document: vscode.TextDocument, offset?: number): Promise<void> {
   const parsed = parse(document);
   const target = offset ?? (parsed.ok ? undefined : parsed.problems[0].offset);
-  const editor = await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside });
-  if (target === undefined) return;
-  const at = document.positionAt(target);
-  editor.selection = new vscode.Selection(at, at);
-  editor.revealRange(new vscode.Range(at, at), vscode.TextEditorRevealType.InCenter);
+  await showText(document, target);
 }
 
-async function copyMinified(document: vscode.TextDocument): Promise<void> {
+/** Returns the size of what was copied, or nothing if it could not be. */
+async function copyMinified(document: vscode.TextDocument): Promise<number | undefined> {
   await Promise.all(sessionsOf(document).map((s) => s.flush()));
   const text = document.getText();
   const parsed = parse(document);
   if (!parsed.ok) {
     void vscode.window.showErrorMessage(`Not copied: syntax error in line ${parsed.problems[0].line}.`);
-    return;
+    return undefined;
   }
   const small = minify(text);
   await vscode.env.clipboard.writeText(small);
-  void vscode.window.setStatusBarMessage(`$(check) Minified JSON copied (${(Buffer.byteLength(small) / 1024).toFixed(1)} KB)`, 4000);
+  const bytes = Buffer.byteLength(small);
+  void vscode.window.setStatusBarMessage(`$(check) Minified JSON copied (${(bytes / 1024).toFixed(1)} KB)`, 4000);
+  return bytes;
 }
 
 /** The file a command is about: the one it was called on, or the one in the active tab. */
 async function targetDocument(uri?: vscode.Uri): Promise<vscode.TextDocument | undefined> {
-  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
-  const target = uri instanceof vscode.Uri ? uri : input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? input.uri : undefined;
+  const target = uri instanceof vscode.Uri ? uri : activeUri();
   if (target) return vscode.workspace.openTextDocument(target);
   void vscode.window.showInformationMessage('Open a JSON file first.');
   return undefined;
-}
-
-const describe = (value: unknown): string => {
-  if (Array.isArray(value)) return `a list of ${value.length} item${value.length === 1 ? '' : 's'}`;
-  if (isObject(value)) return `an object with ${Object.keys(value).length} name${Object.keys(value).length === 1 ? '' : 's'}`;
-  return value === null ? 'null' : `a ${typeof value === 'string' ? 'text' : typeof value} value`;
-};
-
-/** Check the selected text, or else the whole file, as JSON. Works in any kind of file. */
-async function validateText(problems: vscode.DiagnosticCollection): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
-    // JSON Compass itself is in front: it shows every problem already, so bring up the text.
-    const document = await targetDocument();
-    if (!document) return;
-    await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside });
-    return validateText(problems);
-  }
-  const { document, selection } = editor;
-  const text = document.getText(selection.isEmpty ? undefined : selection);
-  const start = selection.isEmpty ? 0 : document.offsetAt(selection.start);
-  const parsed = parseDoc(text, { comments: allowsComments(document) });
-  const found = parsed.ok
-    ? validate(parsed.tree).map((i) => ({ severity: i.severity, message: i.message, ...(i.span ?? spanOf(parsed.tree, i.path)) }))
-    : parsed.problems.map((p) => ({ severity: 'error' as const, message: p.message, offset: p.offset, length: p.length }));
-  const diagnostics = found.map((f) => {
-    const range = new vscode.Range(document.positionAt(start + f.offset), document.positionAt(start + f.offset + f.length));
-    return diagnostic(range, f.message, f.severity);
-  });
-  problems.set(document.uri, diagnostics);
-
-  const what = selection.isEmpty ? 'The file' : 'The selection';
-  if (!diagnostics.length) {
-    void vscode.window.showInformationMessage(`${what} is valid JSON: ${describe(parsed.ok && parsed.value)}.`);
-    return;
-  }
-  const [first] = diagnostics;
-  editor.selection = new vscode.Selection(first.range.start, first.range.end);
-  editor.revealRange(first.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-  const more = diagnostics.length > 1 ? ` (and ${diagnostics.length - 1} more)` : '';
-  const message = `${what} is ${parsed.ok ? 'valid JSON, but' : 'not valid JSON.'} ${parsed.ok ? 'check line' : 'Line'} ${first.range.start.line + 1}: ${first.message}${more}`;
-  const show = parsed.ok ? vscode.window.showWarningMessage : vscode.window.showErrorMessage;
-  if ((await show(message, 'Show Problems')) === 'Show Problems') await vscode.commands.executeCommand('workbench.actions.view.problems');
 }
 
 function diagnostic(range: vscode.Range, message: string, severity: Severity): vscode.Diagnostic {
@@ -209,6 +156,13 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   };
 
+  /** The document of the active tab, with what is being typed in JSON Compass. */
+  const current = async () => {
+    const document = await targetDocument();
+    if (document) await Promise.all(sessionsOf(document).map((s) => s.flush()));
+    return document;
+  };
+
   context.subscriptions.push(
     problems,
     manual,
@@ -228,7 +182,15 @@ export function activate(context: vscode.ExtensionContext): void {
       const document = await targetDocument(uri);
       if (document) await copyMinified(document);
     }),
-    vscode.commands.registerCommand('jsonCompass.validate', () => validateText(manual)),
+    vscode.commands.registerCommand('jsonCompass.validate', () =>
+      validateText(current, (document, found) => {
+        const at = (offset: number) => document.positionAt(offset);
+        manual.set(document.uri, found.map((f) => diagnostic(new vscode.Range(at(f.offset), at(f.offset + f.length)), f.message, f.severity)));
+      }),
+    ),
+    vscode.commands.registerCommand('jsonCompass.fix', () => fixErrors(current)),
+    ...(['format', 'minify', 'sort'] as const).map((what) => vscode.commands.registerCommand(`jsonCompass.${what}`, () => rewrite(what, current))),
+    vscode.commands.registerCommand('jsonCompass.compare', (uri?: vscode.Uri, uris?: vscode.Uri[]) => compareFiles(context.extensionUri, uri, uris)),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (!e.contentChanges.length) return;
       sessionsOf(e.document).forEach((s) => s.sendDocument());

@@ -1,9 +1,9 @@
 {
   "name": "json-compass",
   "displayName": "JSON Compass: Validate, Explore & Edit JSON",
-  "description": "Find JSON errors by line with plain-language explanations, and explore and edit any JSON file as a searchable tree.",
+  "description": "Explain and fix JSON errors, explore and edit JSON as a searchable tree, format, sort, and compare two files by content.",
   "version": "1.0.0",
-  "publisher": "srimeh",
+  "publisher": "SafaRimeh",
   "author": {
     "name": "Safa Rimeh",
     "url": "https://github.com/srimeh"
@@ -35,10 +35,13 @@
     "json viewer",
     "json tree",
     "jsonc",
-    "validate",
-    "lint",
-    "structure",
-    "minify"
+    "json diff",
+    "compare json",
+    "format json",
+    "sort json",
+    "json fixer",
+    "minify",
+    "lint"
   ],
   "engines": {
     "vscode": "^1.101.0"
@@ -88,6 +91,31 @@
         "command": "jsonCompass.validate",
         "title": "Validate JSON (File or Selection)",
         "category": "JSON Compass"
+      },
+      {
+        "command": "jsonCompass.fix",
+        "title": "Fix JSON Errors (File or Selection)",
+        "category": "JSON Compass"
+      },
+      {
+        "command": "jsonCompass.format",
+        "title": "Format JSON (File or Selection)",
+        "category": "JSON Compass"
+      },
+      {
+        "command": "jsonCompass.minify",
+        "title": "Minify JSON (File or Selection)",
+        "category": "JSON Compass"
+      },
+      {
+        "command": "jsonCompass.sort",
+        "title": "Sort JSON Keys (File or Selection)",
+        "category": "JSON Compass"
+      },
+      {
+        "command": "jsonCompass.compare",
+        "title": "Compare JSON Files…",
+        "category": "JSON Compass"
       }
     ],
     "menus": {
@@ -111,7 +139,7 @@
       ],
       "editor/context": [
         {
-          "command": "jsonCompass.validate",
+          "submenu": "jsonCompass.menu",
           "when": "editorHasSelection || editorLangId =~ /^jsonc?$/",
           "group": "1_modification@90"
         }
@@ -119,8 +147,13 @@
       "explorer/context": [
         {
           "command": "jsonCompass.openEditor",
-          "when": "resourceExtname =~ /^\\.jsonc?$/",
+          "when": "resourceExtname =~ /^\\.jsonc?$/ && !listMultiSelection",
           "group": "navigation@50"
+        },
+        {
+          "command": "jsonCompass.compare",
+          "when": "resourceExtname =~ /^\\.jsonc?$/ && (!listMultiSelection || listDoubleSelection)",
+          "group": "3_compare@90"
         }
       ],
       "commandPalette": [
@@ -139,9 +172,58 @@
         {
           "command": "jsonCompass.validate",
           "when": "editorIsOpen"
+        },
+        {
+          "command": "jsonCompass.fix",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "jsonCompass.format",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "jsonCompass.minify",
+          "when": "editorIsOpen"
+        },
+        {
+          "command": "jsonCompass.sort",
+          "when": "editorIsOpen"
+        }
+      ],
+      "jsonCompass.menu": [
+        {
+          "command": "jsonCompass.validate",
+          "group": "1_check@1"
+        },
+        {
+          "command": "jsonCompass.fix",
+          "group": "1_check@2"
+        },
+        {
+          "command": "jsonCompass.format",
+          "group": "2_change@1"
+        },
+        {
+          "command": "jsonCompass.minify",
+          "group": "2_change@2"
+        },
+        {
+          "command": "jsonCompass.sort",
+          "group": "2_change@3"
+        },
+        {
+          "command": "jsonCompass.compare",
+          "when": "editorLangId =~ /^jsonc?$/",
+          "group": "3_compare@1"
         }
       ]
-    }
+    },
+    "submenus": [
+      {
+        "id": "jsonCompass.menu",
+        "label": "JSON Compass"
+      }
+    ]
   },
   "scripts": {
     "build": "vite build && vite build --mode host",

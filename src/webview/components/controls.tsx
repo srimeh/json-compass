@@ -7,6 +7,8 @@ export const inputClass =
   'w-full min-w-0 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[13px] placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950';
 export const buttonClass =
   'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 font-medium hover:bg-zinc-100 disabled:pointer-events-none disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800';
+export const mainButtonClass =
+  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-[var(--vscode-button-background)] px-2.5 font-medium text-[var(--vscode-button-foreground)] hover:bg-[var(--vscode-button-hoverBackground)]';
 export const cardClass = 'rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900';
 
 /** Commits on Enter or when leaving the field, so half-typed values never reach the document. Escape reverts. */

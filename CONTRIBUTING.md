@@ -14,9 +14,9 @@ Install the result with `code --install-extension json-compass-<version>.vsix --
 ## Layout
 
 ```
-src/extension/   runs in VS Code: editor, commands, Problems panel
-src/webview/     the editor's page (React)
-src/shared/      JSON model, checks, and the messages between the two
+src/extension/   runs in VS Code: editor, commands, comparison, Problems panel
+src/webview/     the pages of the editor and the comparison (React)
+src/shared/      JSON model, checks, fixes, layout, comparison, and the messages between the two
 tests/           Vitest tests
 images/          icon and screenshots
 ```

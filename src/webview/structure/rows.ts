@@ -1,4 +1,4 @@
-import type { JSONPath, Node } from '@shared/json';
+import { entriesOf, valueText, type JSONPath, type Node } from '@shared/json';
 
 export type Kind = 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null';
 
@@ -22,15 +22,6 @@ export interface Row {
 
 export const idOf = (path: JSONPath) => JSON.stringify(path);
 export const kindOf = (node: Node) => node.type as Kind;
-
-export function entriesOf(node: Node): { key: string | number; node: Node }[] {
-  if (node.type === 'array') return (node.children ?? []).map((n, i) => ({ key: i, node: n }));
-  if (node.type === 'object') return (node.children ?? []).flatMap((p) => (p.children![1] ? [{ key: p.children![0].value as string, node: p.children![1] }] : []));
-  return [];
-}
-
-/** A number as it is written: reading it could round it. */
-export const valueText = (node: Node, source: string) => (node.type === 'number' ? source.slice(node.offset, node.offset + node.length) : String(node.value));
 
 const matches = (key: string | number | null, node: Node, needle: string, source: string) =>
   (typeof key === 'string' && key.toLowerCase().includes(needle)) || (!node.children && valueText(node, source).toLowerCase().includes(needle));

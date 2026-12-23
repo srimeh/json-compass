@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardCopy, Code, CopyPlus, Link, Plus, Trash2 } from 'lucide-react';
 import { getNodeValue } from 'jsonc-parser';
-import { duplicateEntry, isNumberText, moveEntry, renameKey, setAt, setNumber, type JSONPath } from '@shared/json';
+import { duplicateEntry, entriesOf, isNumberText, moveEntry, renameKey, setAt, setNumber, type JSONPath } from '@shared/json';
 import type { Issue } from '@shared/validate';
 import { IconButton } from '../components/ui';
 import { SeverityIcon, TextInput, Toggle, buttonClass, inputClass } from '../components/controls';
 import { KINDS } from './kinds';
-import { convert, entriesOf, freeName, pathText, type Kind, type Row } from './rows';
+import { convert, freeName, pathText, type Kind, type Row } from './rows';
 
 /** Everything about the selected entry, and what can be done with it. */
 export function Details({

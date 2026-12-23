@@ -1,34 +1,59 @@
-import { Code } from 'lucide-react';
-import type { SyntaxProblem } from '@shared/json';
+import { Code, Wand2 } from 'lucide-react';
+import type { Fix, SyntaxProblem } from '@shared/json';
 import { cx } from './components/ui';
-import { SeverityIcon, buttonClass, cardClass } from './components/controls';
+import { SeverityIcon, buttonClass, cardClass, mainButtonClass } from './components/controls';
 
 const AROUND = 2;
 /** Minified JSON is one long line: show the part around the problem. */
 const WIDTH = 90;
 
 /** Every syntax error with the lines around it. */
-export function SyntaxErrors({ text, problems, onOpen }: { text: string; problems: SyntaxProblem[]; onOpen(offset: number): void }) {
+export function SyntaxErrors({
+  text,
+  problems,
+  onOpen,
+  onFix,
+  onFixAll,
+}: {
+  text: string;
+  problems: SyntaxProblem[];
+  onOpen(offset: number): void;
+  onFix(fix: Fix): void;
+  onFixAll(): void;
+}) {
   const lines = text.split('\n');
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-5">
       <div className="mx-auto max-w-3xl space-y-4">
-        <header>
+        <header className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
           <h1 className="text-base font-semibold">
             {problems.length === 1 ? 'The JSON has a syntax error' : `The JSON has ${problems.length === 100 ? 'at least 100' : problems.length} syntax errors`}
           </h1>
           {problems.length > 1 && <p className="mt-1 text-zinc-500">Start with the first one: it may cause the others.</p>}
+          </div>
+          {/* It stops at the first error it can't fix, apart from comments. */}
+          {problems.length > 1 && problems.find((p) => !p.fix?.loses)?.fix && (
+            <button type="button" className={mainButtonClass} title="Fix every error with a clear solution. Undo brings the text back." onClick={onFixAll}>
+              <Wand2 size={14} /> Fix all
+            </button>
+          )}
         </header>
         {problems.slice(0, 20).map((p, n) => (
           <section key={p.offset} aria-label={`Line ${p.line}`} className={cx(cardClass, 'overflow-hidden', n > 0 && 'opacity-80')}>
-            <div className="flex items-start gap-2 px-4 py-3">
+            <div className="flex flex-wrap items-start gap-2 px-4 py-3">
               <span className="pt-0.5">
                 <SeverityIcon severity="error" />
               </span>
-              <p className="selectable min-w-0 flex-1">
+              <p className="selectable min-w-48 flex-1">
                 <strong className="font-semibold">Line {p.line}</strong> <span className="text-zinc-500">column {p.column}</span>
                 <span className="block">{p.message}</span>
               </p>
+              {p.fix && (
+                <button type="button" className={n === 0 && problems.length === 1 ? mainButtonClass : buttonClass} onClick={() => onFix(p.fix!)}>
+                  <Wand2 size={14} /> Fix: {p.fix.title}
+                </button>
+              )}
               <button type="button" className={buttonClass} onClick={() => onOpen(p.offset)}>
                 <Code size={14} /> Go to line {p.line}
               </button>
