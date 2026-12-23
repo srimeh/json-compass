@@ -1,4 +1,5 @@
-import type { JSONPath, Node } from './json';
+import { pathAt, type JSONPath, type Node } from './json';
+import type { SchemaProblem } from './messages';
 
 export type Severity = 'error' | 'warning';
 export interface Issue {
@@ -7,6 +8,8 @@ export interface Issue {
   message: string;
   /** Where it is, if the path is not enough: a key that is defined twice. */
   span?: { offset: number; length: number };
+  /** Comes from the document's JSON schema. */
+  schema?: boolean;
 }
 
 /** Problems that the syntax allows, but that lose or hide data. */
@@ -33,6 +36,10 @@ function checkNode(node: Node, path: JSONPath, out: Issue[]): void {
 export function validate(tree: Node): Issue[] {
   const out: Issue[] = [];
   checkNode(tree, [], out);
-  const rank = { error: 0, warning: 1 };
-  return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+  return worstFirst(out);
 }
+
+export const worstFirst = (issues: Issue[]) => issues.sort((a, b) => Number(a.severity !== 'error') - Number(b.severity !== 'error'));
+
+/** Schema problems by the entry they are about, so that they stay with it while the text changes. */
+export const schemaIssues = (tree: Node, problems: SchemaProblem[]): Issue[] => problems.map((p) => ({ severity: p.severity, message: p.message, path: pathAt(tree, p.offset), schema: true }));

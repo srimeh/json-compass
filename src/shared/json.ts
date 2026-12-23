@@ -1,4 +1,4 @@
-import { applyEdits, createScanner, findNodeAtLocation, getNodeValue, modify, parseTree, printParseErrorCode, type FormattingOptions, type JSONPath, type Node, type ParseError } from 'jsonc-parser';
+import { applyEdits, createScanner, findNodeAtLocation, findNodeAtOffset, getNodePath, getNodeValue, modify, parseTree, printParseErrorCode, type FormattingOptions, type JSONPath, type Node, type ParseError } from 'jsonc-parser';
 
 /**
  * Model for JSON documents.
@@ -364,6 +364,12 @@ export function duplicateEntry(text: string, path: JSONPath, name: string): stri
   const copy = entry.type === 'property' ? text.slice(entry.offset, node.offset).replace(/^"(?:[^"\\]|\\.)*"/, () => inStyleOf(text, JSON.stringify(name))) + source : source;
   const end = entry.offset + entry.length;
   return `${text.slice(0, end)},${space}${copy}${text.slice(end)}`;
+}
+
+/** The entry at a place in the text; the document itself if there is none. */
+export function pathAt(tree: Node, offset: number): JSONPath {
+  const node = findNodeAtOffset(tree, offset);
+  return node ? getNodePath(node) : [];
 }
 
 /** Where an entry is in the text: its key if it has one, else the value. Falls back to the nearest parent that exists. */

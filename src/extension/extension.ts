@@ -3,7 +3,7 @@ import { minify, parseDoc, spanOf } from '@shared/json';
 import { validate, type Severity } from '@shared/validate';
 import type { ToExtension, ToWebview } from '@shared/messages';
 import { compareFiles } from './compare';
-import { activeUri, allowsComments, showText } from './documents';
+import { activeUri, allowsComments, schemaProblems, showText } from './documents';
 import { showPage } from './page';
 import { fixErrors, rewrite, validateText } from './rewrite';
 
@@ -33,6 +33,10 @@ class Session {
     this.post({ type: 'document', text: this.document.getText(), version: this.document.version, comments: allowsComments(this.document), ack });
   }
 
+  sendSchema(): void {
+    this.post({ type: 'schema', problems: schemaProblems(this.document) });
+  }
+
   /** Bring a value that is still being typed into the document. Never holds up saving for long. */
   flush(): Promise<void> {
     const id = ++this.flushId;
@@ -52,7 +56,8 @@ class Session {
     const { document } = this;
     switch (message.type) {
       case 'ready':
-        return this.sendDocument();
+        this.sendDocument();
+        return this.sendSchema();
       case 'edit': {
         if (message.version !== document.version) return this.sendDocument('stale');
         const edit = new vscode.WorkspaceEdit();
@@ -193,6 +198,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('jsonCompass.fix', () => fixErrors(current)),
     ...(['format', 'minify', 'sort'] as const).map((what) => vscode.commands.registerCommand(`jsonCompass.${what}`, () => rewrite(what, current))),
     vscode.commands.registerCommand('jsonCompass.compare', (uri?: vscode.Uri, uris?: vscode.Uri[]) => compareFiles(context.extensionUri, uri, uris)),
+    vscode.languages.onDidChangeDiagnostics(({ uris }) => {
+      const changed = new Set(uris.map(String));
+      for (const s of sessions) if (changed.has(s.document.uri.toString())) s.sendSchema();
+    }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (!e.contentChanges.length) return;
       sessionsOf(e.document).forEach((s) => s.sendDocument());

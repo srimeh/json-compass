@@ -3,7 +3,7 @@ import { fixAll, isObject, layoutOf, minify, parseDoc, spanOf, type SyntaxProble
 import { formatJson, sortKeys } from '@shared/layout';
 import { textChange } from '@shared/messages';
 import { validate } from '@shared/validate';
-import { allowsComments, showText } from './documents';
+import { allowsComments, schemaProblems, showText } from './documents';
 
 /** The JSON a command works on: the selected text, or else the whole file. */
 export interface Scope {
@@ -134,6 +134,15 @@ export async function validateText(find: FindDocument, show: ShowProblems): Prom
   if (!parsed.ok) {
     if (scope.editor) await goTo(scope, parsed.problems[0]);
     return report(scope, parsed.problems, `${what} is not valid JSON.`);
+  }
+  // VS Code lists these itself. They are about the whole file.
+  const [mismatch, ...others] = selected ? [] : schemaProblems(document);
+  if (!found.length && mismatch) {
+    if (scope.editor) await goTo(scope, mismatch);
+    const more = others.length ? ` (and ${others.length} more)` : '';
+    const choice = await vscode.window.showWarningMessage(`The file is valid JSON, but doesn't match its schema. Line ${lineOf(scope, mismatch.offset)}: ${mismatch.message}${more}`, 'Show Problems');
+    if (choice) await vscode.commands.executeCommand('workbench.actions.view.problems');
+    return;
   }
   if (!found.length) {
     void vscode.window.showInformationMessage(`${what} is valid JSON: ${describe(parsed.value)}.`);

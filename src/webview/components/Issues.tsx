@@ -45,7 +45,7 @@ export function IssuesDialog({ issues, lineOf, onPick, onClose }: { issues: Issu
               </span>
               <span className="min-w-0">
                 <span className="block">{i.message}</span>
-                <span className="block truncate font-mono text-[11px] text-zinc-500">Line {lineOf(i)}{i.path.length > 0 && ` · ${i.path.join(' › ')}`}</span>
+                <span className="block truncate font-mono text-[11px] text-zinc-500">Line {lineOf(i)}{i.path.length > 0 && ` · ${i.path.join(' › ')}`}{i.schema && ' · from the schema'}</span>
               </span>
             </button>
           </li>

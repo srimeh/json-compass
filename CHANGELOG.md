@@ -11,5 +11,6 @@ First release.
 - Format, minify and sort keys, for a file or a selection
 - Validation of a whole file, or of selected text in any kind of file
 - Checks for names that are defined twice, empty names, names with stray spaces and numbers that are too large
+- Problems with a file's JSON schema, as found by VS Code, shown at the entry they are about
 - Searchable structure view to edit, rename, add, move, duplicate and delete entries
 - Copy as minified JSON

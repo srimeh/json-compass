@@ -16,6 +16,8 @@ Each syntax error is shown with its line, the text around it and what to do abou
 
 JSON Compass also reports problems that the syntax allows: names that are defined twice, empty names, names with stray spaces, and numbers too large to be read exactly.
 
+If a file has a JSON schema, what doesn't match it is shown next to the entry too. VS Code finds the schema, through `$schema` in the file or your settings, and does the checking.
+
 ### Compare two files
 
 See what really differs between two JSON files, such as the settings of two environments. Formatting, the order of names and the way numbers are written don't count. Items of a list are recognised by their id or name, even when they moved.
@@ -91,7 +93,7 @@ They are accepted where VS Code accepts them: in `.jsonc` files and some others,
 
 ## Privacy
 
-JSON Compass works entirely on your computer. It collects no data and makes no network requests.
+JSON Compass works entirely on your computer. It collects no data and makes no network requests. VS Code itself may download the schema a file refers to.
 
 ## Feedback
 

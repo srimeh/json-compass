@@ -4,9 +4,18 @@ export type ToWebview =
   | { type: 'document'; text: string; version: number; comments: boolean; ack?: 'done' | 'stale' }
   /** Commit what is being typed, then answer with `flushed`. */
   | { type: 'flush'; id: number }
+  /** What VS Code found when checking the document, as it is now, against its JSON schema. */
+  | { type: 'schema'; problems: SchemaProblem[] }
   /** The minified document is on the clipboard. */
   | { type: 'copied'; bytes: number }
   | { type: 'compare'; left: ComparedFile; right: ComparedFile; canUndo: boolean };
+
+export interface SchemaProblem {
+  message: string;
+  severity: 'error' | 'warning';
+  offset: number;
+  length: number;
+}
 
 /** One side of a comparison. `error`: it can't be read. */
 export interface ComparedFile {
