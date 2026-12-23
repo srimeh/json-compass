@@ -16,7 +16,41 @@ Each syntax error is shown with its line, the text around it and what to do abou
 
 JSON Compass also reports problems that the syntax allows: names that are defined twice, empty names, names with stray spaces, and numbers too large to be read exactly.
 
-If a file has a JSON schema, what doesn't match it is shown next to the entry too. VS Code finds the schema, through `$schema` in the file or your settings, and does the checking.
+### Check a file against its schema
+
+A JSON schema says what a file may contain: which names are required, which type a value has, which values are allowed. If your file has one, JSON Compass marks every entry that doesn't match, says why, and lists all of them behind the counter at the top.
+
+![A product file with warnings next to the entries that don't match its schema](images/schema.png)
+
+Link a file to its schema with `$schema`:
+
+```json
+{
+  "$schema": "./product.schema.json",
+  "name": "Rain jacket",
+  "currency": "YEN"
+}
+```
+
+And in `product.schema.json`, next to it:
+
+```json
+{
+  "type": "object",
+  "required": ["name", "price"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string" },
+    "price": { "type": "number" },
+    "currency": { "enum": ["EUR", "USD", "GBP"] }
+  },
+  "additionalProperties": false
+}
+```
+
+This reports that `price` is missing and that `YEN` is not accepted. With `"additionalProperties": false`, names that the schema doesn't list are reported too, which catches typing mistakes.
+
+VS Code does the checking. It already knows the schemas of many common files, such as `package.json`, and you can assign others to your files with the `json.schemas` setting.
 
 ### Compare two files
 
